@@ -204,15 +204,21 @@ async function get(ctx, url, { timeout = 15000, headers, redirect } = {}) {
   }
 }
 
-/** Fetches a page through Jina Reader (r.jina.ai), which reports the target's HTTP status and title. */
+/** Fetches a page through Jina Reader (r.jina.ai), which reports the target's HTTP status, title and `og:title`. */
 async function readPage(ctx, url) {
   const r = await get(ctx, `https://r.jina.ai/${url}`, { timeout: 30000, headers: { Accept: 'application/json' } });
   const data = r.body && r.body.data;
-  if (!r.ok || !data) return { ok: false, rateLimited: r.status === 429, title: '', finalUrl: '', httpStatus: 0 };
+  if (!r.ok || !data) return { ok: false, rateLimited: r.status === 429, title: '', ogTitle: '', finalUrl: '', httpStatus: 0 };
   let httpStatus = Number(data.httpStatus) || 0;
   const warned = /returned error (\d{3})/.exec(String(data.warning || ''));
   if (!httpStatus && warned) httpStatus = Number(warned[1]);
-  return { ok: true, title: String(data.title || '').trim(), finalUrl: String(data.finalUrl || data.url || ''), httpStatus };
+  return {
+    ok: true,
+    title: String(data.title || '').trim(),
+    ogTitle: String((data.metadata && data.metadata['og:title']) || '').trim(),
+    finalUrl: String(data.finalUrl || data.url || ''),
+    httpStatus,
+  };
 }
 
 const failed = (what = 'The lookup failed') => result(STATUS.UNKNOWN, `${what} — try again in a minute or open the link.`);
@@ -465,10 +471,16 @@ async function checkDiscord(name, ctx) {
 
 async function checkTelegram(name, ctx) {
   const via = 'Jina Reader';
-  const page = await readPage(ctx, `https://t.me/${name}`);
-  // t.me shows this generic page for unknown names, which can also be reserved or up for auction.
-  if (page.ok && /^Telegram: Contact @/i.test(page.title)) {
-    return result(STATUS.LIKELY, 'No public profile, channel, group or bot uses this username', { via });
+  // telegram.dog is Telegram's own alias of t.me. Jina Reader often gets a reduced page from t.me, which looks the same
+  // for used and unused names.
+  const page = await readPage(ctx, `https://telegram.dog/${name}`);
+  // This generic page is for unknown names, which can also be reserved or up for auction. The reduced page has the same
+  // title but no og:title, so both have to match.
+  const isContactPage = (title) => /^Telegram: Contact @/i.test(title);
+  if (page.ok && isContactPage(page.title)) {
+    return isContactPage(page.ogTitle)
+      ? result(STATUS.LIKELY, 'No public profile, channel, group or bot uses this username', { via })
+      : result(STATUS.MANUAL, 'Telegram didn’t show whether this username is in use — open the link to check.', { via });
   }
   // Used names are titled with the profile or channel name, e.g. "Pavel Durov" or "Telegram News".
   if (page.ok && page.httpStatus === 200 && !isErrorTitle(page.title) && !/^Telegram( Messenger)?$/i.test(page.title)) {

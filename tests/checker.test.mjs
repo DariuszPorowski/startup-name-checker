@@ -670,11 +670,17 @@ describe('Discord', () => {
 });
 
 describe('Telegram', () => {
-  const page = (data) => [['https://r.jina.ai/https://t.me/acmerocket', jina(data)]];
+  const page = (data) => [['https://r.jina.ai/https://telegram.dog/acmerocket', jina(data)]];
 
   test('the generic contact page means likely available', async () => {
-    const r = await check('telegram', 'acmerocket', page({ title: 'Telegram: Contact @acmerocket', httpStatus: 200 }));
+    const title = 'Telegram: Contact @acmerocket';
+    const r = await check('telegram', 'acmerocket', page({ title, metadata: { 'og:title': title }, httpStatus: 200 }));
     assert.equal(r.status, STATUS.LIKELY);
+  });
+
+  test('a contact page without og:title proves nothing, so it is left to be checked manually', async () => {
+    const r = await check('telegram', 'acmerocket', page({ title: 'Telegram: Contact @acmerocket', metadata: {}, httpStatus: 200 }));
+    assert.equal(r.status, STATUS.MANUAL);
   });
 
   test('a named page means taken, even when the name starts with "Telegram"', async () => {

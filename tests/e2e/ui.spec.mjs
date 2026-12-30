@@ -38,7 +38,7 @@ const ACME = [
   ['https://widgets.pinterest.com/v3/pidgets/users/acmerocket/pins/', json(404, { status: 'failure', code: 30, message: 'User not found.' })],
   ['https://api.ivr.fi/v2/twitch/user?login=acmerocket', json(200, [])],
   ['https://discord.com/api/v10/invites/acmerocket', json(200, { code: 'acmerocket', guild: { id: '1', name: 'Acme Rocket', icon: null } })],
-  ['https://r.jina.ai/https://t.me/acmerocket', jina({ title: 'Telegram: Contact @acmerocket', httpStatus: 200 })],
+  ['https://r.jina.ai/https://telegram.dog/acmerocket', jina({ title: 'Telegram: Contact @acmerocket', metadata: { 'og:title': 'Telegram: Contact @acmerocket' }, httpStatus: 200 })],
   ['https://mastodon.social/api/v1/accounts/lookup?acct=acmerocket', json(404, { error: 'Record not found' })],
   ['https://api.tumblr.com/v2/blog/acmerocket/avatar/64', { status: 302, headers: { ...cors, location: 'https://64.media.tumblr.com/acme.png' } }],
   ['https://r.jina.ai/https://acmerocket.substack.com/', jina({ title: '', warning: 'Target URL returned error 404: Not Found' })],

@@ -47,7 +47,7 @@ It's one static page with no backend, no cookies and no tracking. Your browser d
 | Pinterest | `https://www.pinterest.com/NAME/` | Pinterest widget API |
 | Twitch | `https://www.twitch.tv/NAME` | [ivr.fi](https://api.ivr.fi/v2/docs), a public Twitch lookup API |
 | Discord | `https://discord.gg/NAME` | Discord invite API |
-| Telegram | `https://t.me/NAME` | Jina Reader |
+| Telegram | `https://t.me/NAME` | Jina Reader, through `telegram.dog`, Telegram's own alias of `t.me` |
 | Mastodon | `https://mastodon.social/@NAME` | [mastodon.social API](https://docs.joinmastodon.org/methods/accounts/#lookup) |
 | Tumblr | `https://www.tumblr.com/NAME` | Tumblr API |
 | Substack | `https://NAME.substack.com` | Jina Reader |
@@ -72,7 +72,7 @@ Each result has one of these statuses:
 - Bluesky is checked for the default `NAME.bsky.social` handle. A name with a domain ending, like `acme.design`, is checked as that domain instead, because Bluesky lets a domain's owner use it as their handle. Mastodon is checked only on the mastodon.social server. Discord is checked for a custom invite link (`discord.gg/NAME`), which only boosted servers can set; Discord usernames can't be looked up.
 - A name with more than one dot keeps its ending, and its other dots become hyphens in domains: `acme.rocket.design` is checked as `acme-rocket.design`, and as `acme-rocket-design.com` on the other endings.
 - Reddit blocks lookups from some networks, such as VPNs and cloud providers. The row then says **Check manually**. Names of deleted Reddit accounts can't be registered again.
-- Telegram shows the same page for free, reserved and auctioned usernames, so a name nobody uses is **Likely available**. The Hacker News API is case-sensitive, so "no user" is **Likely available** too.
+- Telegram shows the same page for free, reserved and auctioned usernames, so a name nobody uses is **Likely available**. When Jina Reader gets a reduced page that doesn't tell used and unused names apart, the row says **Check manually**. The Hacker News API is case-sensitive, so "no user" is **Likely available** too.
 - The free services limit how often each IP can use them: GitHub API 60 lookups/hour, Unavatar 25/day, Jina Reader 20/minute, Microlink 5/day. Pinterest limits lookups too. When a limit is hit, that row shows **Unknown**; use its ↻ button to try again later.
 - Platforms change their pages without notice, so results are best effort. Confirm before you buy a domain or print business cards.
 
