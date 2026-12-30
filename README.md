@@ -89,6 +89,7 @@ npm install
 npm run dev                       # development server with live reload at http://localhost:5173/
 npm run build                     # production build in dist/
 npm run preview                   # serves dist/ at http://127.0.0.1:4173/
+npm run lint                      # ESLint, including the React hooks rules
 npm run test:unit                 # lookup logic with a mocked network (node:test)
 npx playwright install chromium
 npm run test:e2e                  # builds, then runs UI tests against dist/ with a mocked network

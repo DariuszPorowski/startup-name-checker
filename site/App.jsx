@@ -543,6 +543,7 @@ export default function App() {
     if (started.current) return;
     started.current = true;
     const initialName = initialParams.get('name');
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (initialName) startRun(initialName);
     else inputRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
