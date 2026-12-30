@@ -174,20 +174,28 @@ function timeoutSignal(ms) {
   return controller.signal;
 }
 
+/** Aborts after `ms`, or as soon as `cancel` does. Browsers without `AbortSignal.any` only get the timeout. */
+function requestSignal(ms, cancel) {
+  const timeout = timeoutSignal(ms);
+  return cancel && typeof AbortSignal.any === 'function' ? AbortSignal.any([cancel, timeout]) : timeout;
+}
+
 /**
  * GET that never throws. Cross-origin responses without CORS headers surface as
  * `{ status: 0, error: 'network' }` because browsers hide them from scripts.
  * `body` is the parsed JSON, or undefined when the response isn't JSON.
  * With `redirect: 'manual'`, `redirected` tells whether the server answered with a redirect.
+ * Once `ctx.signal` is aborted no request is sent, so a cancelled check doesn't move on to its fallbacks.
  */
 async function get(ctx, url, { timeout = 15000, headers, redirect } = {}) {
+  if (ctx.signal?.aborted) return { ok: false, status: 0, body: undefined, redirected: false, error: 'cancelled' };
   try {
     const res = await ctx.fetch(url, {
       headers,
       redirect,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
-      signal: timeoutSignal(timeout),
+      signal: requestSignal(timeout, ctx.signal),
     });
     // Browsers hide manual redirects behind an opaque response; Node shows the 3xx itself.
     const redirected = res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400);
@@ -607,9 +615,10 @@ export const linkFor = (platform, name) => platform.url(platform.handle ? platfo
 /**
  * Runs the checks for `platforms` (default: all) in parallel. `onResult(id, result)` fires as each one settles.
  * Resolves to `{ [platformId]: result }`. Pass a single platform to retry just that one.
+ * Aborting `signal` stops the running requests; checks that weren't done yet then settle as unknown.
  */
-export async function checkAll(name, { fetch: fetchImpl, onResult = () => {}, platforms = PLATFORMS } = {}) {
-  const ctx = { fetch: fetchImpl || ((...args) => globalThis.fetch(...args)) };
+export async function checkAll(name, { fetch: fetchImpl, onResult = () => {}, platforms = PLATFORMS, signal } = {}) {
+  const ctx = { fetch: fetchImpl || ((...args) => globalThis.fetch(...args)), signal };
   const settled = new Map();
   for (const p of platforms) {
     let resolve;

@@ -456,6 +456,7 @@ export default function App() {
     });
     checkAll(current.name, {
       platforms,
+      signal: current.controller.signal,
       onResult(id, res) {
         if (runRef.current !== current || current.attempts.get(id) !== attempts.get(id)) return;
         setResults((prev) => new Map(prev).set(id, res));
@@ -482,7 +483,9 @@ export default function App() {
     if (picked !== selected) setSelected(picked);
     setError(null);
     setName(clean);
-    const current = { name: clean, ending, attempts: new Map() };
+    // Lookups still running for the previous name would only use up the services' rate limits.
+    runRef.current?.controller.abort();
+    const current = { name: clean, ending, attempts: new Map(), controller: new AbortController() };
     runRef.current = current;
     setRun(current);
     setResults(new Map());

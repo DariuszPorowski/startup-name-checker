@@ -421,6 +421,19 @@ test('a new search replaces the previous results and keeps the selection', async
   await settled(page);
 });
 
+test('a new search cancels the lookups still running for the previous name', async ({ page }) => {
+  // The first name's lookup never answers; the browser reports the request as failed once the page cancels it.
+  await mockServices(page, [['https://api.github.com/users/slowname', () => new Promise(() => {})], ...ACME]);
+  await page.goto('./?name=slowname&domains=&social=github');
+  await expect(row(page, 'github')).toHaveAttribute('data-status', 'checking');
+
+  const cancelled = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/users/slowname'));
+  await page.getByRole('textbox', { name: 'Startup name' }).fill('acmerocket');
+  await checkButton(page).click();
+  expect((await cancelled).failure().errorText).toBe('net::ERR_ABORTED');
+  await expect(row(page, 'github')).toHaveAttribute('data-status', 'available');
+});
+
 test('follows the system theme until a theme is picked, and remembers the pick', async ({ page }) => {
   const problems = watchProblems(page);
   await mockServices(page);

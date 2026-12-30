@@ -804,6 +804,20 @@ describe('checkAll', () => {
     assert.equal(out.boom.status, STATUS.UNKNOWN);
   });
 
+  test('aborting stops the running request and skips the fallbacks', async () => {
+    const calls = [];
+    const fetch = (url, { signal }) => {
+      calls.push(url);
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    };
+    const controller = new AbortController();
+    const done = checkAll('acme', { fetch, signal: controller.signal, platforms: [byId.com, byId.x, byId.tiktok] });
+    controller.abort();
+    const out = await done;
+    assert.equal(calls.length, 3);
+    assert.deepEqual(Object.values(out).map((r) => r.status), Array(3).fill(STATUS.UNKNOWN));
+  });
+
   test('timeouts are handled like failures', async () => {
     const timeout = () => Object.assign(new Error('timed out'), { name: 'TimeoutError' });
     const r = await check('github', 'acme', [['https://api.github.com/', timeout]]);
