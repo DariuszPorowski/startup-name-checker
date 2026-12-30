@@ -279,7 +279,18 @@ async function checkDomain(name, tld, ctx) {
 
 // ---------------------------------------------------------------- social
 
+// Names GitHub uses for its own pages, like github.com/pricing. Nobody can register them, but the API answers 404 as if
+// they were free.
+const GITHUB_PAGES = new Set([
+  'about', 'account', 'apps', 'blog', 'business', 'codespaces', 'collections', 'contact', 'copilot', 'dashboard',
+  'discussions', 'education', 'enterprise', 'events', 'explore', 'features', 'home', 'join', 'login', 'logout',
+  'marketplace', 'mobile', 'new', 'newsroom', 'notifications', 'partners', 'premium-support', 'pricing', 'pulls', 'readme',
+  'resources', 'search', 'security', 'settings', 'signup', 'sitemap', 'solutions', 'sponsors', 'stars', 'support', 'team',
+  'topics', 'trending', 'users', 'why-github',
+]);
+
 async function checkGitHub(name, ctx) {
+  if (GITHUB_PAGES.has(name)) return result(STATUS.TAKEN, 'Reserved — GitHub uses this address for its own page');
   const via = 'GitHub API';
   const r = await get(ctx, `https://api.github.com/users/${name}`);
   if (r.status === 404) return result(STATUS.AVAILABLE, 'No user or organization with this name', { via });

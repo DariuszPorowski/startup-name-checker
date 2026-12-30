@@ -358,6 +358,12 @@ describe('GitHub', () => {
     assert.equal(r.avatar, body.avatar_url);
   });
 
+  test('a name GitHub uses for its own page is taken, although the API answers 404', async () => {
+    const r = await check('github', 'pricing', [['https://api.github.com/users/pricing', json(404, { message: 'Not Found' })]]);
+    assert.equal(r.status, STATUS.TAKEN);
+    assert.match(r.note, /reserved/i);
+  });
+
   test('rate limiting is reported as unknown', async () => {
     const r = await check('github', 'acme', [['https://api.github.com/users/acme', json(403, { message: 'API rate limit exceeded' })]]);
     assert.equal(r.status, STATUS.UNKNOWN);

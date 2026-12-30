@@ -66,6 +66,7 @@ Each result has one of these statuses:
 
 - YouTube and TikTok profiles live at `/@NAME`. Without the `@`, those URLs don't point to a profile. `threads.net` now redirects to `threads.com`.
 - Threads uses Instagram usernames, so a Threads profile means the Instagram handle is taken. If there's no Threads profile, Instagram still needs a manual check.
+- GitHub's API doesn't know about names GitHub keeps for its own pages, like `github.com/pricing`. The common ones are listed in `site/checker.js` and show as **Taken**.
 - Facebook only exposes public **Pages**. Personal profiles are private, so "no Page found" is shown as **Likely available**.
 - `.co` and `.so` are checked through DNS only, so a domain without DNS records shows as **Likely available**. A registered domain can still have no records.
 - The domain endings are the ones startups pick most: the classics (.com, .net, .org, .info), the tech favourites (.io, .ai, .co, .app, .dev, .so, .tech, .xyz), the ones for shops and studios (.shop, .store, .online, .design), .cloud and .pro.
