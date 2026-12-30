@@ -1,14 +1,11 @@
 name: Live check
 
 # Runs the live smoke tests against the deployed page, so CORS is verified from the real origin.
-# CI calls it after every deployment. You can also run it manually.
+# It depends on services that change or fail on their own, so it runs weekly instead of with CI. You can also run it
+# manually, for example after changing a lookup.
 on:
-  workflow_call:
-    inputs:
-      url:
-        description: URL of the page to test
-        type: string
-        required: false
+  schedule:
+    - cron: '17 6 * * 1'
   workflow_dispatch:
     inputs:
       url:
