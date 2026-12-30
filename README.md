@@ -1,6 +1,6 @@
 # Startup Name Checker
 
-Check if a startup name is free as a **.com, .net, .org, .info, .app, .dev, .io, .co, .ai, .so, .pro, .cloud, .tech, .xyz, .design, .online, .shop or .store** domain and on **18 social platforms**, all at once: Instagram, X, GitHub, YouTube, TikTok, Threads, Facebook, LinkedIn, Bluesky, Reddit, Pinterest, Twitch, Discord, Telegram, Mastodon, Tumblr, Substack and Hacker News.
+Check if a startup name is free as a **domain** (.com, .io, .ai and [more](#what-it-checks)) and on **social platforms** (Instagram, X, GitHub, YouTube, TikTok and [more](#what-it-checks)), all at once.
 
 **▶ Try it: <https://dariusz.porowski.dev/startup-name-checker/>**
 
@@ -24,15 +24,15 @@ It's one static page with no backend, no cookies and no tracking. Your browser d
 
 | Place | Link | How it's checked |
 | --- | --- | --- |
-| `.com`, `.net` | `https://NAME.com` | [Verisign RDAP](https://rdap.verisign.com/), then [rdap.org](https://rdap.org/), then [Google Public DNS](https://developers.google.com/speed/public-dns/docs/doh/json) |
-| `.org` | `https://NAME.org` | Public Interest Registry RDAP, then rdap.org, then Google Public DNS |
-| `.app`, `.dev` | `https://NAME.app` | [Google Registry RDAP](https://pubapi.registry.google/), then rdap.org, then Google Public DNS |
-| `.info`, `.io`, `.ai`, `.pro` | `https://NAME.io` | [Identity Digital RDAP](https://www.identity.digital/), then rdap.org (except `.io`), then Google Public DNS |
-| `.cloud` | `https://NAME.cloud` | .cloud registry RDAP, then rdap.org, then Google Public DNS |
-| `.design` | `https://NAME.design` | .design registry RDAP, then rdap.org, then Google Public DNS |
-| `.tech`, `.online`, `.store` | `https://NAME.tech` | Radix RDAP, then rdap.org, then Google Public DNS |
-| `.xyz` | `https://NAME.xyz` | CentralNic RDAP, then rdap.org, then Google Public DNS |
-| `.shop` | `https://NAME.shop` | GMO Registry RDAP, then rdap.org, then Google Public DNS |
+| `.com`, `.net` | `https://NAME.com` | [Verisign RDAP](https://rdap.verisign.com/), then [Google Public DNS](https://developers.google.com/speed/public-dns/docs/doh/json) |
+| `.org` | `https://NAME.org` | Public Interest Registry RDAP, then Google Public DNS |
+| `.app`, `.dev` | `https://NAME.app` | [Google Registry RDAP](https://pubapi.registry.google/), then Google Public DNS |
+| `.info`, `.io`, `.ai`, `.pro` | `https://NAME.io` | [Identity Digital RDAP](https://www.identity.digital/), then Google Public DNS |
+| `.cloud` | `https://NAME.cloud` | .cloud registry RDAP, then Google Public DNS |
+| `.design` | `https://NAME.design` | .design registry RDAP, then Google Public DNS |
+| `.tech`, `.online`, `.store` | `https://NAME.tech` | Radix RDAP, then Google Public DNS |
+| `.xyz` | `https://NAME.xyz` | CentralNic RDAP, then Google Public DNS |
+| `.shop` | `https://NAME.shop` | GMO Registry RDAP, then Google Public DNS |
 | `.co`, `.so` | `https://NAME.co` | Google Public DNS only, because these endings have no public registry lookup |
 | Instagram | `https://www.instagram.com/NAME` | Instagram blocks lookups from browsers, so open the link to check. Marked **taken** if the handle has a Threads profile. |
 | X | `https://x.com/NAME` | X oEmbed, then [FxTwitter](https://github.com/FxEmbed/FxEmbed) |
@@ -47,7 +47,7 @@ It's one static page with no backend, no cookies and no tracking. Your browser d
 | Pinterest | `https://www.pinterest.com/NAME/` | Pinterest widget API |
 | Twitch | `https://www.twitch.tv/NAME` | [ivr.fi](https://api.ivr.fi/v2/docs), a public Twitch lookup API |
 | Discord | `https://discord.gg/NAME` | Discord invite API |
-| Telegram | `https://t.me/NAME` | Jina Reader |
+| Telegram | `https://t.me/NAME` | Jina Reader, through `telegram.dog`, Telegram's own alias of `t.me` |
 | Mastodon | `https://mastodon.social/@NAME` | [mastodon.social API](https://docs.joinmastodon.org/methods/accounts/#lookup) |
 | Tumblr | `https://www.tumblr.com/NAME` | Tumblr API |
 | Substack | `https://NAME.substack.com` | Jina Reader |
@@ -66,13 +66,13 @@ Each result has one of these statuses:
 
 - YouTube and TikTok profiles live at `/@NAME`. Without the `@`, those URLs don't point to a profile. `threads.net` now redirects to `threads.com`.
 - Threads uses Instagram usernames, so a Threads profile means the Instagram handle is taken. If there's no Threads profile, Instagram still needs a manual check.
+- GitHub's API doesn't know about names GitHub keeps for its own pages, like `github.com/pricing`. The common ones are listed in `site/checker.js` and show as **Taken**.
 - Facebook only exposes public **Pages**. Personal profiles are private, so "no Page found" is shown as **Likely available**.
 - `.co` and `.so` are checked through DNS only, so a domain without DNS records shows as **Likely available**. A registered domain can still have no records.
-- The domain endings are the ones startups pick most: the classics (.com, .net, .org, .info), the tech favourites (.io, .ai, .co, .app, .dev, .so, .tech, .xyz), the ones for shops and studios (.shop, .store, .online, .design), .cloud and .pro.
 - Bluesky is checked for the default `NAME.bsky.social` handle. A name with a domain ending, like `acme.design`, is checked as that domain instead, because Bluesky lets a domain's owner use it as their handle. Mastodon is checked only on the mastodon.social server. Discord is checked for a custom invite link (`discord.gg/NAME`), which only boosted servers can set; Discord usernames can't be looked up.
 - A name with more than one dot keeps its ending, and its other dots become hyphens in domains: `acme.rocket.design` is checked as `acme-rocket.design`, and as `acme-rocket-design.com` on the other endings.
 - Reddit blocks lookups from some networks, such as VPNs and cloud providers. The row then says **Check manually**. Names of deleted Reddit accounts can't be registered again.
-- Telegram shows the same page for free, reserved and auctioned usernames, so a name nobody uses is **Likely available**. The Hacker News API is case-sensitive, so "no user" is **Likely available** too.
+- Telegram shows the same page for free, reserved and auctioned usernames, so a name nobody uses is **Likely available**. When Jina Reader gets a reduced page that doesn't tell used and unused names apart, the row says **Check manually**. The Hacker News API is case-sensitive, so "no user" is **Likely available** too.
 - The free services limit how often each IP can use them: GitHub API 60 lookups/hour, Unavatar 25/day, Jina Reader 20/minute, Microlink 5/day. Pinterest limits lookups too. When a limit is hit, that row shows **Unknown**; use its ↻ button to try again later.
 - Platforms change their pages without notice, so results are best effort. Confirm before you buy a domain or print business cards.
 
@@ -89,6 +89,7 @@ npm install
 npm run dev                       # development server with live reload at http://localhost:5173/
 npm run build                     # production build in dist/
 npm run preview                   # serves dist/ at http://127.0.0.1:4173/
+npm run lint                      # ESLint, including the React hooks rules
 npm run test:unit                 # lookup logic with a mocked network (node:test)
 npx playwright install chromium
 npm run test:e2e                  # builds, then runs UI tests against dist/ with a mocked network
@@ -108,11 +109,15 @@ The development server leaves out the Content Security Policy, because live relo
 | [`site/public/theme.js`](site/public/theme.js) | Applies a saved Light or Dark theme before the page is drawn |
 | [`tests/`](tests) | Unit tests, mocked UI tests and live smoke tests |
 
-To add or change a platform, edit the `PLATFORMS` list in `site/checker.js` and add its icon to `site/icons.js`. The checkbox appears automatically; `defaultChecked` decides whether it's selected by default. If the lookup uses a new host, add that host to `connect-src` in `site/index.html`; a unit test fails when one is missing.
+To add or change a platform, edit the `PLATFORMS` list in `site/checker.js` and add its icon to `site/icons.js`. The checkbox appears automatically; `defaultChecked` decides whether it's selected by default. To add a domain ending, add it to `TLDS` and its registry to `RDAP` in the same file.
+
+Then update the [What it checks](#what-it-checks) table. If the lookup uses a new host, add that host to `connect-src` in `site/index.html`; a unit test fails when one is missing.
 
 ## Deployment
 
-Every push to `main` runs the [CI workflow](.github/workflows/ci.yml). It builds the site, runs the tests against that build, then uploads `dist/` as an artifact and deploys it with GitHub's official Pages actions ([`configure-pages`](https://github.com/actions/configure-pages), [`upload-pages-artifact`](https://github.com/actions/upload-pages-artifact) and [`deploy-pages`](https://github.com/actions/deploy-pages)). There's no publishing branch. Then it runs the [Live check workflow](.github/workflows/live-check.yml), which tests the deployed page against the real services. You can also run the live check manually from the Actions tab.
+Every push to `main` runs the [CI workflow](.github/workflows/ci.yml). It builds the site, runs the tests against that build, then uploads `dist/` as an artifact and deploys it with GitHub's official Pages actions ([`configure-pages`](https://github.com/actions/configure-pages), [`upload-pages-artifact`](https://github.com/actions/upload-pages-artifact) and [`deploy-pages`](https://github.com/actions/deploy-pages)). There's no publishing branch.
+
+The [Live check workflow](.github/workflows/live-check.yml) tests the deployed page against the real services every Monday. Those services change and fail on their own, so it isn't part of CI. Run it manually from the Actions tab after you deploy a changed lookup.
 
 Every action is pinned to a full commit SHA, with its version in a comment.
 

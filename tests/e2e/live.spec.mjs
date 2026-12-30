@@ -27,16 +27,18 @@ const rateLimited = (r) => r.status === 'unknown' && /limit/i.test(r.note);
 
 // Registries and official APIs must give the exact answer. Rate-limited services and page readers (Pinterest, Jina,
 // Unavatar, ivr.fi) may refuse shared CI networks, so for those only a wrong answer fails the test.
-const EXACT = [...TLDS, 'x', 'bluesky', 'discord', 'mastodon', 'tumblr', 'hackernews'];
+// The .shop registry often doesn't answer CI runners either.
+const REGISTRIES = TLDS.filter((tld) => tld !== 'shop');
+const EXACT = [...REGISTRIES, 'x', 'bluesky', 'discord', 'mastodon', 'tumblr', 'hackernews'];
 
 test('a well-known name is reported as taken', async ({ page }) => {
   const rows = await checkName(page, 'google');
-  for (const id of [...TLDS, 'x', 'bluesky']) expect(rows[id].status, id).toBe('taken');
+  for (const id of [...REGISTRIES, 'x', 'bluesky']) expect(rows[id].status, id).toBe('taken');
   if (!rateLimited(rows.github)) expect(rows.github.status, 'github').toBe('taken');
   for (const r of Object.values(rows)) {
     expect(['invalid', 'checking'], `${r.id} must not be ${r.status}`).not.toContain(r.status);
   }
-  for (const id of ['instagram', 'youtube', 'tiktok', 'threads', 'facebook', 'linkedin']) {
+  for (const id of ['shop', 'instagram', 'youtube', 'tiktok', 'threads', 'facebook', 'linkedin']) {
     expect(['available'], `${id} must not be ${rows[id].status}`).not.toContain(rows[id].status);
   }
 });
@@ -56,12 +58,12 @@ test('a random name is reported as available', async ({ page }) => {
 });
 
 test('a name with a domain ending is checked as that domain and adapted for each platform', async ({ page }) => {
-  // booking.com is the domain itself, booking_com on X, booking-com on GitHub, booking.com on TikTok and LinkedIn, and
-  // bookingcom on Facebook. All of them exist.
-  const rows = await checkName(page, 'booking.com', 'domains=com&social=x,github,tiktok,facebook,linkedin');
+  // booking.com is the domain itself, booking_com on X, booking-com on GitHub, booking.com on LinkedIn, and bookingcom on
+  // Facebook. All of them exist.
+  const rows = await checkName(page, 'booking.com', 'domains=com&social=x,github,facebook,linkedin');
   for (const id of ['com', 'x']) expect(rows[id].status, id).toBe('taken');
   if (!rateLimited(rows.github)) expect(rows.github.status, 'github').toBe('taken');
-  for (const id of ['tiktok', 'facebook', 'linkedin']) expect(['taken', 'unknown', 'manual'], id).toContain(rows[id].status);
+  for (const id of ['facebook', 'linkedin']) expect(['taken', 'unknown', 'manual'], id).toContain(rows[id].status);
 });
 
 test('bluesky checks a name with a domain ending as that domain', async ({ page }) => {
@@ -72,8 +74,9 @@ test('bluesky checks a name with a domain ending as that domain', async ({ page 
   expect(free.bluesky.status).toBe('available');
 });
 
-// Accounts that are known to exist, one per newer platform.
+// Accounts that are known to exist, one per newer platform. TikTok's has a dot, which usernames there may contain.
 const KNOWN = {
+  tiktok: 'khaby.lame',
   bluesky: 'google',
   reddit: 'spez',
   pinterest: 'pinterest',

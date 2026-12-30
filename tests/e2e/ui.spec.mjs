@@ -38,7 +38,7 @@ const ACME = [
   ['https://widgets.pinterest.com/v3/pidgets/users/acmerocket/pins/', json(404, { status: 'failure', code: 30, message: 'User not found.' })],
   ['https://api.ivr.fi/v2/twitch/user?login=acmerocket', json(200, [])],
   ['https://discord.com/api/v10/invites/acmerocket', json(200, { code: 'acmerocket', guild: { id: '1', name: 'Acme Rocket', icon: null } })],
-  ['https://r.jina.ai/https://t.me/acmerocket', jina({ title: 'Telegram: Contact @acmerocket', httpStatus: 200 })],
+  ['https://r.jina.ai/https://telegram.dog/acmerocket', jina({ title: 'Telegram: Contact @acmerocket', metadata: { 'og:title': 'Telegram: Contact @acmerocket' }, httpStatus: 200 })],
   ['https://mastodon.social/api/v1/accounts/lookup?acct=acmerocket', json(404, { error: 'Record not found' })],
   ['https://api.tumblr.com/v2/blog/acmerocket/avatar/64', { status: 302, headers: { ...cors, location: 'https://64.media.tumblr.com/acme.png' } }],
   ['https://r.jina.ai/https://acmerocket.substack.com/', jina({ title: '', warning: 'Target URL returned error 404: Not Found' })],
@@ -419,6 +419,19 @@ test('a new search replaces the previous results and keeps the selection', async
   await expect(row(page, 'github').getByRole('link')).toHaveAttribute('href', 'https://github.com/other');
   await expect(page).toHaveURL(/\?name=other&social=github$/);
   await settled(page);
+});
+
+test('a new search cancels the lookups still running for the previous name', async ({ page }) => {
+  // The first name's lookup never answers; the browser reports the request as failed once the page cancels it.
+  await mockServices(page, [['https://api.github.com/users/slowname', () => new Promise(() => {})], ...ACME]);
+  await page.goto('./?name=slowname&domains=&social=github');
+  await expect(row(page, 'github')).toHaveAttribute('data-status', 'checking');
+
+  const cancelled = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/users/slowname'));
+  await page.getByRole('textbox', { name: 'Startup name' }).fill('acmerocket');
+  await checkButton(page).click();
+  expect((await cancelled).failure().errorText).toBe('net::ERR_ABORTED');
+  await expect(row(page, 'github')).toHaveAttribute('data-status', 'available');
 });
 
 test('follows the system theme until a theme is picked, and remembers the pick', async ({ page }) => {

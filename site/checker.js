@@ -174,20 +174,28 @@ function timeoutSignal(ms) {
   return controller.signal;
 }
 
+/** Aborts after `ms`, or as soon as `cancel` does. Browsers without `AbortSignal.any` only get the timeout. */
+function requestSignal(ms, cancel) {
+  const timeout = timeoutSignal(ms);
+  return cancel && typeof AbortSignal.any === 'function' ? AbortSignal.any([cancel, timeout]) : timeout;
+}
+
 /**
  * GET that never throws. Cross-origin responses without CORS headers surface as
  * `{ status: 0, error: 'network' }` because browsers hide them from scripts.
  * `body` is the parsed JSON, or undefined when the response isn't JSON.
  * With `redirect: 'manual'`, `redirected` tells whether the server answered with a redirect.
+ * Once `ctx.signal` is aborted no request is sent, so a cancelled check doesn't move on to its fallbacks.
  */
 async function get(ctx, url, { timeout = 15000, headers, redirect } = {}) {
+  if (ctx.signal?.aborted) return { ok: false, status: 0, body: undefined, redirected: false, error: 'cancelled' };
   try {
     const res = await ctx.fetch(url, {
       headers,
       redirect,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
-      signal: timeoutSignal(timeout),
+      signal: requestSignal(timeout, ctx.signal),
     });
     // Browsers hide manual redirects behind an opaque response; Node shows the 3xx itself.
     const redirected = res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400);
@@ -204,22 +212,27 @@ async function get(ctx, url, { timeout = 15000, headers, redirect } = {}) {
   }
 }
 
-/** Fetches a page through Jina Reader (r.jina.ai), which reports the target's HTTP status and title. */
+/** Fetches a page through Jina Reader (r.jina.ai), which reports the target's HTTP status, title and `og:title`. */
 async function readPage(ctx, url) {
   const r = await get(ctx, `https://r.jina.ai/${url}`, { timeout: 30000, headers: { Accept: 'application/json' } });
   const data = r.body && r.body.data;
-  if (!r.ok || !data) return { ok: false, rateLimited: r.status === 429, title: '', finalUrl: '', httpStatus: 0 };
+  if (!r.ok || !data) return { ok: false, rateLimited: r.status === 429, title: '', ogTitle: '', finalUrl: '', httpStatus: 0 };
   let httpStatus = Number(data.httpStatus) || 0;
   const warned = /returned error (\d{3})/.exec(String(data.warning || ''));
   if (!httpStatus && warned) httpStatus = Number(warned[1]);
-  return { ok: true, title: String(data.title || '').trim(), finalUrl: String(data.finalUrl || data.url || ''), httpStatus };
+  return {
+    ok: true,
+    title: String(data.title || '').trim(),
+    ogTitle: String((data.metadata && data.metadata['og:title']) || '').trim(),
+    finalUrl: String(data.finalUrl || data.url || ''),
+    httpStatus,
+  };
 }
 
 const failed = (what = 'The lookup failed') => result(STATUS.UNKNOWN, `${what} — try again in a minute or open the link.`);
 
 // ---------------------------------------------------------------- domains
 
-const RDAP_ORG = { base: 'https://rdap.org/', via: 'rdap.org' };
 const IDENTITY_DIGITAL = { base: 'https://rdap.identitydigital.services/rdap/', via: 'Identity Digital RDAP' };
 const GOOGLE_REGISTRY = { base: 'https://pubapi.registry.google/rdap/', via: 'Google Registry RDAP' };
 const RADIX = { base: 'https://rdap.radix.host/rdap/', via: 'Radix RDAP' };
@@ -228,34 +241,32 @@ const RADIX = { base: 'https://rdap.radix.host/rdap/', via: 'Radix RDAP' };
 // .io isn't listed there, but its registry (Identity Digital) answers anyway. .co and .so have no public RDAP, so only
 // DNS is left.
 const RDAP = {
-  com: [{ base: 'https://rdap.verisign.com/com/v1/', via: 'Verisign RDAP' }, RDAP_ORG],
-  net: [{ base: 'https://rdap.verisign.com/net/v1/', via: 'Verisign RDAP' }, RDAP_ORG],
-  org: [{ base: 'https://rdap.publicinterestregistry.org/rdap/', via: 'Public Interest Registry RDAP' }, RDAP_ORG],
-  info: [IDENTITY_DIGITAL, RDAP_ORG],
-  app: [GOOGLE_REGISTRY, RDAP_ORG],
-  dev: [GOOGLE_REGISTRY, RDAP_ORG],
-  io: [IDENTITY_DIGITAL],
-  co: [],
-  ai: [IDENTITY_DIGITAL, RDAP_ORG],
-  so: [],
-  pro: [IDENTITY_DIGITAL, RDAP_ORG],
-  cloud: [{ base: 'https://rdap.registry.cloud/rdap/', via: '.cloud registry RDAP' }, RDAP_ORG],
-  tech: [RADIX, RDAP_ORG],
-  xyz: [{ base: 'https://rdap.centralnic.com/xyz/', via: 'CentralNic RDAP' }, RDAP_ORG],
-  design: [{ base: 'https://rdap.nic.design/', via: '.design registry RDAP' }, RDAP_ORG],
-  online: [RADIX, RDAP_ORG],
+  com: { base: 'https://rdap.verisign.com/com/v1/', via: 'Verisign RDAP' },
+  net: { base: 'https://rdap.verisign.com/net/v1/', via: 'Verisign RDAP' },
+  org: { base: 'https://rdap.publicinterestregistry.org/rdap/', via: 'Public Interest Registry RDAP' },
+  info: IDENTITY_DIGITAL,
+  app: GOOGLE_REGISTRY,
+  dev: GOOGLE_REGISTRY,
+  io: IDENTITY_DIGITAL,
+  ai: IDENTITY_DIGITAL,
+  pro: IDENTITY_DIGITAL,
+  cloud: { base: 'https://rdap.registry.cloud/rdap/', via: '.cloud registry RDAP' },
+  tech: RADIX,
+  xyz: { base: 'https://rdap.centralnic.com/xyz/', via: 'CentralNic RDAP' },
+  design: { base: 'https://rdap.nic.design/', via: '.design registry RDAP' },
+  online: RADIX,
   // GMO answers an unregistered .shop with a 404 titled "Error in processing request"; it still means "not registered".
-  shop: [{ base: 'https://rdap.gmoregistry.net/rdap/', via: 'GMO Registry RDAP' }, RDAP_ORG],
-  store: [RADIX, RDAP_ORG],
+  shop: { base: 'https://rdap.gmoregistry.net/rdap/', via: 'GMO Registry RDAP' },
+  store: RADIX,
 };
 
 async function checkDomain(name, tld, ctx) {
   const domain = `${name}.${tld}`;
-  for (const { base, via } of RDAP[tld] || []) {
+  const registry = RDAP[tld];
+  if (registry) {
+    const { base, via } = registry;
     const r = await get(ctx, `${base}domain/${domain}`);
-    // rdap.org also answers 404 when it doesn't know a registry for the TLD.
-    const noService = r.body && /no rdap service/i.test(String(r.body.title || ''));
-    if (r.status === 404 && !noService) return result(STATUS.AVAILABLE, 'Not registered', { via });
+    if (r.status === 404) return result(STATUS.AVAILABLE, 'Not registered', { via });
     if (r.ok && r.body && r.body.objectClassName === 'domain') {
       const reg = (r.body.events || []).find((e) => e.eventAction === 'registration');
       const since = reg && reg.eventDate ? ` since ${String(reg.eventDate).slice(0, 10)}` : '';
@@ -264,7 +275,7 @@ async function checkDomain(name, tld, ctx) {
   }
   const dns = await get(ctx, `https://dns.google/resolve?name=${domain}&type=NS`);
   if (dns.ok && dns.body) {
-    const why = RDAP[tld] && RDAP[tld].length ? 'registry lookup unavailable' : `.${tld} has no public registry lookup`;
+    const why = registry ? 'registry lookup unavailable' : `.${tld} has no public registry lookup`;
     if (dns.body.Status === 3) return result(STATUS.LIKELY, `No DNS records (${why})`, { via: 'Google DNS' });
     if (dns.body.Status === 0) return result(STATUS.TAKEN, 'Domain exists in DNS', { via: 'Google DNS' });
   }
@@ -273,7 +284,18 @@ async function checkDomain(name, tld, ctx) {
 
 // ---------------------------------------------------------------- social
 
+// Names GitHub uses for its own pages, like github.com/pricing. Nobody can register them, but the API answers 404 as if
+// they were free.
+const GITHUB_PAGES = new Set([
+  'about', 'account', 'apps', 'blog', 'business', 'codespaces', 'collections', 'contact', 'copilot', 'dashboard',
+  'discussions', 'education', 'enterprise', 'events', 'explore', 'features', 'home', 'join', 'login', 'logout',
+  'marketplace', 'mobile', 'new', 'newsroom', 'notifications', 'partners', 'premium-support', 'pricing', 'pulls', 'readme',
+  'resources', 'search', 'security', 'settings', 'signup', 'sitemap', 'solutions', 'sponsors', 'stars', 'support', 'team',
+  'topics', 'trending', 'users', 'why-github',
+]);
+
 async function checkGitHub(name, ctx) {
+  if (GITHUB_PAGES.has(name)) return result(STATUS.TAKEN, 'Reserved — GitHub uses this address for its own page');
   const via = 'GitHub API';
   const r = await get(ctx, `https://api.github.com/users/${name}`);
   if (r.status === 404) return result(STATUS.AVAILABLE, 'No user or organization with this name', { via });
@@ -465,10 +487,16 @@ async function checkDiscord(name, ctx) {
 
 async function checkTelegram(name, ctx) {
   const via = 'Jina Reader';
-  const page = await readPage(ctx, `https://t.me/${name}`);
-  // t.me shows this generic page for unknown names, which can also be reserved or up for auction.
-  if (page.ok && /^Telegram: Contact @/i.test(page.title)) {
-    return result(STATUS.LIKELY, 'No public profile, channel, group or bot uses this username', { via });
+  // telegram.dog is Telegram's own alias of t.me. Jina Reader often gets a reduced page from t.me, which looks the same
+  // for used and unused names.
+  const page = await readPage(ctx, `https://telegram.dog/${name}`);
+  // This generic page is for unknown names, which can also be reserved or up for auction. The reduced page has the same
+  // title but no og:title, so both have to match.
+  const isContactPage = (title) => /^Telegram: Contact @/i.test(title);
+  if (page.ok && isContactPage(page.title)) {
+    return isContactPage(page.ogTitle)
+      ? result(STATUS.LIKELY, 'No public profile, channel, group or bot uses this username', { via })
+      : result(STATUS.MANUAL, 'Telegram didn’t show whether this username is in use — open the link to check.', { via });
   }
   // Used names are titled with the profile or channel name, e.g. "Pavel Durov" or "Telegram News".
   if (page.ok && page.httpStatus === 200 && !isErrorTitle(page.title) && !/^Telegram( Messenger)?$/i.test(page.title)) {
@@ -584,9 +612,10 @@ export const linkFor = (platform, name) => platform.url(platform.handle ? platfo
 /**
  * Runs the checks for `platforms` (default: all) in parallel. `onResult(id, result)` fires as each one settles.
  * Resolves to `{ [platformId]: result }`. Pass a single platform to retry just that one.
+ * Aborting `signal` stops the running requests; checks that weren't done yet then settle as unknown.
  */
-export async function checkAll(name, { fetch: fetchImpl, onResult = () => {}, platforms = PLATFORMS } = {}) {
-  const ctx = { fetch: fetchImpl || ((...args) => globalThis.fetch(...args)) };
+export async function checkAll(name, { fetch: fetchImpl, onResult = () => {}, platforms = PLATFORMS, signal } = {}) {
+  const ctx = { fetch: fetchImpl || ((...args) => globalThis.fetch(...args)), signal };
   const settled = new Map();
   for (const p of platforms) {
     let resolve;

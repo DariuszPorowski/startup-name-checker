@@ -327,11 +327,9 @@ function About() {
         <FAQ.Answer>
           <UnorderedList>
             <UnorderedList.Item>
-              <strong>Domain endings</strong> — the registry’s official RDAP service: Verisign for .com and .net, Public
-              Interest Registry for .org, Identity Digital for .info, .io, .ai and .pro, Google Registry for .app and .dev,
-              the .cloud and .design registries, Radix for .tech, .online and .store, CentralNic for .xyz and GMO Registry
-              for .shop. When one doesn’t answer, rdap.org and Google Public DNS are asked instead. <strong>.co</strong>{' '}
-              and <strong>.so</strong> have no public registry lookup, so they’re checked through DNS only.
+              <strong>Domain endings</strong> — the official RDAP service of the ending’s registry, named on each result.
+              When it doesn’t answer, or an ending has no public registry lookup (like .co), Google Public DNS is asked
+              instead.
             </UnorderedList.Item>
             <UnorderedList.Item>
               <strong>GitHub</strong> — GitHub REST API. <strong>X</strong> — X oEmbed, falling back to FxTwitter.
@@ -456,6 +454,7 @@ export default function App() {
     });
     checkAll(current.name, {
       platforms,
+      signal: current.controller.signal,
       onResult(id, res) {
         if (runRef.current !== current || current.attempts.get(id) !== attempts.get(id)) return;
         setResults((prev) => new Map(prev).set(id, res));
@@ -482,7 +481,9 @@ export default function App() {
     if (picked !== selected) setSelected(picked);
     setError(null);
     setName(clean);
-    const current = { name: clean, ending, attempts: new Map() };
+    // Lookups still running for the previous name would only use up the services' rate limits.
+    runRef.current?.controller.abort();
+    const current = { name: clean, ending, attempts: new Map(), controller: new AbortController() };
     runRef.current = current;
     setRun(current);
     setResults(new Map());
@@ -542,6 +543,7 @@ export default function App() {
     if (started.current) return;
     started.current = true;
     const initialName = initialParams.get('name');
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (initialName) startRun(initialName);
     else inputRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps

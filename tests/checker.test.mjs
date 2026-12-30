@@ -253,15 +253,15 @@ describe('domains', () => {
     assert.match(r.note, /2018-05-01/);
   });
 
-  test('falls back to rdap.org when the registry is unreachable', async () => {
-    const r = await check('com', 'acme', [['https://rdap.org/domain/acme.com', json(404, {})]]);
-    assert.equal(r.status, STATUS.AVAILABLE);
-    assert.equal(r.via, 'rdap.org');
-  });
-
   test('falls back to DNS: NXDOMAIN means likely available', async () => {
     const r = await check('com', 'acme', [['https://dns.google/resolve?name=acme.com', json(200, { Status: 3 })]]);
     assert.equal(r.status, STATUS.LIKELY);
+  });
+
+  test('falls back to DNS: an existing domain is taken', async () => {
+    const r = await check('com', 'acme', [['https://dns.google/resolve?name=acme.com', json(200, { Status: 0 })]]);
+    assert.equal(r.status, STATUS.TAKEN);
+    assert.equal(r.via, 'Google DNS');
   });
 
   test('is unknown when every source fails', async () => {
@@ -303,12 +303,6 @@ describe('domains', () => {
       assert.equal(taken.status, STATUS.TAKEN);
       assert.equal(taken.note, 'Registered since 2016-06-07');
     });
-
-    test(`.${tld} falls back to rdap.org`, async () => {
-      const r = await check(tld, 'acme', [[`https://rdap.org/domain/acme.${tld}`, json(404, {})]]);
-      assert.equal(r.status, STATUS.AVAILABLE);
-      assert.equal(r.via, 'rdap.org');
-    });
   }
 
   test('.shop: GMO’s 404 "Error in processing request" means not registered', async () => {
@@ -316,22 +310,6 @@ describe('domains', () => {
     const r = await check('shop', 'acme', [['https://rdap.gmoregistry.net/rdap/domain/acme.shop', notFound]]);
     assert.equal(r.status, STATUS.AVAILABLE);
     assert.equal(r.via, 'GMO Registry RDAP');
-  });
-
-  test('rdap.org answering "no RDAP service" is not mistaken for an unregistered domain', async () => {
-    const noService = json(404, { errorCode: 404, title: 'No RDAP service is available for this resource' });
-    const r = await check('ai', 'acme', [
-      ['https://rdap.org/', noService],
-      ['https://dns.google/resolve?name=acme.ai', json(200, { Status: 0, Answer: [{ data: 'ns1.example.' }] })],
-    ]);
-    assert.equal(r.status, STATUS.TAKEN);
-    assert.equal(r.via, 'Google DNS');
-  });
-
-  test('.io skips rdap.org, which has no .io service', async () => {
-    const r = await check('io', 'acme', [['https://dns.google/resolve?name=acme.io', json(200, { Status: 3 })]]);
-    assert.equal(r.status, STATUS.LIKELY);
-    assert.ok(!r.calls.some(({ url }) => url.startsWith('https://rdap.org/')));
   });
 
   for (const tld of ['co', 'so']) {
@@ -356,6 +334,12 @@ describe('GitHub', () => {
     assert.equal(r.status, STATUS.TAKEN);
     assert.equal(r.note, 'Organization: Acme Inc');
     assert.equal(r.avatar, body.avatar_url);
+  });
+
+  test('a name GitHub uses for its own page is taken, although the API answers 404', async () => {
+    const r = await check('github', 'pricing', [['https://api.github.com/users/pricing', json(404, { message: 'Not Found' })]]);
+    assert.equal(r.status, STATUS.TAKEN);
+    assert.match(r.note, /reserved/i);
   });
 
   test('rate limiting is reported as unknown', async () => {
@@ -670,11 +654,17 @@ describe('Discord', () => {
 });
 
 describe('Telegram', () => {
-  const page = (data) => [['https://r.jina.ai/https://t.me/acmerocket', jina(data)]];
+  const page = (data) => [['https://r.jina.ai/https://telegram.dog/acmerocket', jina(data)]];
 
   test('the generic contact page means likely available', async () => {
-    const r = await check('telegram', 'acmerocket', page({ title: 'Telegram: Contact @acmerocket', httpStatus: 200 }));
+    const title = 'Telegram: Contact @acmerocket';
+    const r = await check('telegram', 'acmerocket', page({ title, metadata: { 'og:title': title }, httpStatus: 200 }));
     assert.equal(r.status, STATUS.LIKELY);
+  });
+
+  test('a contact page without og:title proves nothing, so it is left to be checked manually', async () => {
+    const r = await check('telegram', 'acmerocket', page({ title: 'Telegram: Contact @acmerocket', metadata: {}, httpStatus: 200 }));
+    assert.equal(r.status, STATUS.MANUAL);
   });
 
   test('a named page means taken, even when the name starts with "Telegram"', async () => {
@@ -790,6 +780,20 @@ describe('checkAll', () => {
     const boom = { id: 'boom', group: 'social', label: 'Boom', url: () => '', check: () => { throw new Error('boom'); } };
     const out = await checkAll('acme', { fetch: mockFetch([]), platforms: [boom] });
     assert.equal(out.boom.status, STATUS.UNKNOWN);
+  });
+
+  test('aborting stops the running request and skips the fallbacks', async () => {
+    const calls = [];
+    const fetch = (url, { signal }) => {
+      calls.push(url);
+      return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+    };
+    const controller = new AbortController();
+    const done = checkAll('acme', { fetch, signal: controller.signal, platforms: [byId.com, byId.x, byId.tiktok] });
+    controller.abort();
+    const out = await done;
+    assert.equal(calls.length, 3);
+    assert.deepEqual(Object.values(out).map((r) => r.status), Array(3).fill(STATUS.UNKNOWN));
   });
 
   test('timeouts are handled like failures', async () => {
