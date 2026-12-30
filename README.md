@@ -1,6 +1,6 @@
 # Startup Name Checker
 
-Check if a startup name is free as a **.com, .net, .org, .info, .app, .dev, .io, .co, .ai, .so, .pro, .cloud, .tech, .xyz, .design, .online, .shop or .store** domain and on **18 social platforms**, all at once: Instagram, X, GitHub, YouTube, TikTok, Threads, Facebook, LinkedIn, Bluesky, Reddit, Pinterest, Twitch, Discord, Telegram, Mastodon, Tumblr, Substack and Hacker News.
+Check if a startup name is free as a **domain** (.com, .io, .ai and [more](#what-it-checks)) and on **social platforms** (Instagram, X, GitHub, YouTube, TikTok and [more](#what-it-checks)), all at once.
 
 **▶ Try it: <https://dariusz.porowski.dev/startup-name-checker/>**
 
@@ -69,7 +69,6 @@ Each result has one of these statuses:
 - GitHub's API doesn't know about names GitHub keeps for its own pages, like `github.com/pricing`. The common ones are listed in `site/checker.js` and show as **Taken**.
 - Facebook only exposes public **Pages**. Personal profiles are private, so "no Page found" is shown as **Likely available**.
 - `.co` and `.so` are checked through DNS only, so a domain without DNS records shows as **Likely available**. A registered domain can still have no records.
-- The domain endings are the ones startups pick most: the classics (.com, .net, .org, .info), the tech favourites (.io, .ai, .co, .app, .dev, .so, .tech, .xyz), the ones for shops and studios (.shop, .store, .online, .design), .cloud and .pro.
 - Bluesky is checked for the default `NAME.bsky.social` handle. A name with a domain ending, like `acme.design`, is checked as that domain instead, because Bluesky lets a domain's owner use it as their handle. Mastodon is checked only on the mastodon.social server. Discord is checked for a custom invite link (`discord.gg/NAME`), which only boosted servers can set; Discord usernames can't be looked up.
 - A name with more than one dot keeps its ending, and its other dots become hyphens in domains: `acme.rocket.design` is checked as `acme-rocket.design`, and as `acme-rocket-design.com` on the other endings.
 - Reddit blocks lookups from some networks, such as VPNs and cloud providers. The row then says **Check manually**. Names of deleted Reddit accounts can't be registered again.
@@ -109,7 +108,9 @@ The development server leaves out the Content Security Policy, because live relo
 | [`site/public/theme.js`](site/public/theme.js) | Applies a saved Light or Dark theme before the page is drawn |
 | [`tests/`](tests) | Unit tests, mocked UI tests and live smoke tests |
 
-To add or change a platform, edit the `PLATFORMS` list in `site/checker.js` and add its icon to `site/icons.js`. The checkbox appears automatically; `defaultChecked` decides whether it's selected by default. If the lookup uses a new host, add that host to `connect-src` in `site/index.html`; a unit test fails when one is missing.
+To add or change a platform, edit the `PLATFORMS` list in `site/checker.js` and add its icon to `site/icons.js`. The checkbox appears automatically; `defaultChecked` decides whether it's selected by default. To add a domain ending, add it to `TLDS` and its registry to `RDAP` in the same file.
+
+Then update the [What it checks](#what-it-checks) table. If the lookup uses a new host, add that host to `connect-src` in `site/index.html`; a unit test fails when one is missing.
 
 ## Deployment
 

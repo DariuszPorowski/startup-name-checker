@@ -327,11 +327,9 @@ function About() {
         <FAQ.Answer>
           <UnorderedList>
             <UnorderedList.Item>
-              <strong>Domain endings</strong> — the registry’s official RDAP service: Verisign for .com and .net, Public
-              Interest Registry for .org, Identity Digital for .info, .io, .ai and .pro, Google Registry for .app and .dev,
-              the .cloud and .design registries, Radix for .tech, .online and .store, CentralNic for .xyz and GMO Registry
-              for .shop. When one doesn’t answer, Google Public DNS is asked instead. <strong>.co</strong>{' '}
-              and <strong>.so</strong> have no public registry lookup, so they’re checked through DNS only.
+              <strong>Domain endings</strong> — the official RDAP service of the ending’s registry, named on each result.
+              When it doesn’t answer, or an ending has no public registry lookup (like .co), Google Public DNS is asked
+              instead.
             </UnorderedList.Item>
             <UnorderedList.Item>
               <strong>GitHub</strong> — GitHub REST API. <strong>X</strong> — X oEmbed, falling back to FxTwitter.
