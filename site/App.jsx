@@ -330,7 +330,7 @@ function About() {
               <strong>Domain endings</strong> — the registry’s official RDAP service: Verisign for .com and .net, Public
               Interest Registry for .org, Identity Digital for .info, .io, .ai and .pro, Google Registry for .app and .dev,
               the .cloud and .design registries, Radix for .tech, .online and .store, CentralNic for .xyz and GMO Registry
-              for .shop. When one doesn’t answer, rdap.org and Google Public DNS are asked instead. <strong>.co</strong>{' '}
+              for .shop. When one doesn’t answer, Google Public DNS is asked instead. <strong>.co</strong>{' '}
               and <strong>.so</strong> have no public registry lookup, so they’re checked through DNS only.
             </UnorderedList.Item>
             <UnorderedList.Item>

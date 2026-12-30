@@ -253,15 +253,15 @@ describe('domains', () => {
     assert.match(r.note, /2018-05-01/);
   });
 
-  test('falls back to rdap.org when the registry is unreachable', async () => {
-    const r = await check('com', 'acme', [['https://rdap.org/domain/acme.com', json(404, {})]]);
-    assert.equal(r.status, STATUS.AVAILABLE);
-    assert.equal(r.via, 'rdap.org');
-  });
-
   test('falls back to DNS: NXDOMAIN means likely available', async () => {
     const r = await check('com', 'acme', [['https://dns.google/resolve?name=acme.com', json(200, { Status: 3 })]]);
     assert.equal(r.status, STATUS.LIKELY);
+  });
+
+  test('falls back to DNS: an existing domain is taken', async () => {
+    const r = await check('com', 'acme', [['https://dns.google/resolve?name=acme.com', json(200, { Status: 0 })]]);
+    assert.equal(r.status, STATUS.TAKEN);
+    assert.equal(r.via, 'Google DNS');
   });
 
   test('is unknown when every source fails', async () => {
@@ -303,12 +303,6 @@ describe('domains', () => {
       assert.equal(taken.status, STATUS.TAKEN);
       assert.equal(taken.note, 'Registered since 2016-06-07');
     });
-
-    test(`.${tld} falls back to rdap.org`, async () => {
-      const r = await check(tld, 'acme', [[`https://rdap.org/domain/acme.${tld}`, json(404, {})]]);
-      assert.equal(r.status, STATUS.AVAILABLE);
-      assert.equal(r.via, 'rdap.org');
-    });
   }
 
   test('.shop: GMO’s 404 "Error in processing request" means not registered', async () => {
@@ -316,22 +310,6 @@ describe('domains', () => {
     const r = await check('shop', 'acme', [['https://rdap.gmoregistry.net/rdap/domain/acme.shop', notFound]]);
     assert.equal(r.status, STATUS.AVAILABLE);
     assert.equal(r.via, 'GMO Registry RDAP');
-  });
-
-  test('rdap.org answering "no RDAP service" is not mistaken for an unregistered domain', async () => {
-    const noService = json(404, { errorCode: 404, title: 'No RDAP service is available for this resource' });
-    const r = await check('ai', 'acme', [
-      ['https://rdap.org/', noService],
-      ['https://dns.google/resolve?name=acme.ai', json(200, { Status: 0, Answer: [{ data: 'ns1.example.' }] })],
-    ]);
-    assert.equal(r.status, STATUS.TAKEN);
-    assert.equal(r.via, 'Google DNS');
-  });
-
-  test('.io skips rdap.org, which has no .io service', async () => {
-    const r = await check('io', 'acme', [['https://dns.google/resolve?name=acme.io', json(200, { Status: 3 })]]);
-    assert.equal(r.status, STATUS.LIKELY);
-    assert.ok(!r.calls.some(({ url }) => url.startsWith('https://rdap.org/')));
   });
 
   for (const tld of ['co', 'so']) {

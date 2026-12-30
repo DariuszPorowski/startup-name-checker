@@ -233,7 +233,6 @@ const failed = (what = 'The lookup failed') => result(STATUS.UNKNOWN, `${what} â
 
 // ---------------------------------------------------------------- domains
 
-const RDAP_ORG = { base: 'https://rdap.org/', via: 'rdap.org' };
 const IDENTITY_DIGITAL = { base: 'https://rdap.identitydigital.services/rdap/', via: 'Identity Digital RDAP' };
 const GOOGLE_REGISTRY = { base: 'https://pubapi.registry.google/rdap/', via: 'Google Registry RDAP' };
 const RADIX = { base: 'https://rdap.radix.host/rdap/', via: 'Radix RDAP' };
@@ -242,34 +241,32 @@ const RADIX = { base: 'https://rdap.radix.host/rdap/', via: 'Radix RDAP' };
 // .io isn't listed there, but its registry (Identity Digital) answers anyway. .co and .so have no public RDAP, so only
 // DNS is left.
 const RDAP = {
-  com: [{ base: 'https://rdap.verisign.com/com/v1/', via: 'Verisign RDAP' }, RDAP_ORG],
-  net: [{ base: 'https://rdap.verisign.com/net/v1/', via: 'Verisign RDAP' }, RDAP_ORG],
-  org: [{ base: 'https://rdap.publicinterestregistry.org/rdap/', via: 'Public Interest Registry RDAP' }, RDAP_ORG],
-  info: [IDENTITY_DIGITAL, RDAP_ORG],
-  app: [GOOGLE_REGISTRY, RDAP_ORG],
-  dev: [GOOGLE_REGISTRY, RDAP_ORG],
-  io: [IDENTITY_DIGITAL],
-  co: [],
-  ai: [IDENTITY_DIGITAL, RDAP_ORG],
-  so: [],
-  pro: [IDENTITY_DIGITAL, RDAP_ORG],
-  cloud: [{ base: 'https://rdap.registry.cloud/rdap/', via: '.cloud registry RDAP' }, RDAP_ORG],
-  tech: [RADIX, RDAP_ORG],
-  xyz: [{ base: 'https://rdap.centralnic.com/xyz/', via: 'CentralNic RDAP' }, RDAP_ORG],
-  design: [{ base: 'https://rdap.nic.design/', via: '.design registry RDAP' }, RDAP_ORG],
-  online: [RADIX, RDAP_ORG],
+  com: { base: 'https://rdap.verisign.com/com/v1/', via: 'Verisign RDAP' },
+  net: { base: 'https://rdap.verisign.com/net/v1/', via: 'Verisign RDAP' },
+  org: { base: 'https://rdap.publicinterestregistry.org/rdap/', via: 'Public Interest Registry RDAP' },
+  info: IDENTITY_DIGITAL,
+  app: GOOGLE_REGISTRY,
+  dev: GOOGLE_REGISTRY,
+  io: IDENTITY_DIGITAL,
+  ai: IDENTITY_DIGITAL,
+  pro: IDENTITY_DIGITAL,
+  cloud: { base: 'https://rdap.registry.cloud/rdap/', via: '.cloud registry RDAP' },
+  tech: RADIX,
+  xyz: { base: 'https://rdap.centralnic.com/xyz/', via: 'CentralNic RDAP' },
+  design: { base: 'https://rdap.nic.design/', via: '.design registry RDAP' },
+  online: RADIX,
   // GMO answers an unregistered .shop with a 404 titled "Error in processing request"; it still means "not registered".
-  shop: [{ base: 'https://rdap.gmoregistry.net/rdap/', via: 'GMO Registry RDAP' }, RDAP_ORG],
-  store: [RADIX, RDAP_ORG],
+  shop: { base: 'https://rdap.gmoregistry.net/rdap/', via: 'GMO Registry RDAP' },
+  store: RADIX,
 };
 
 async function checkDomain(name, tld, ctx) {
   const domain = `${name}.${tld}`;
-  for (const { base, via } of RDAP[tld] || []) {
+  const registry = RDAP[tld];
+  if (registry) {
+    const { base, via } = registry;
     const r = await get(ctx, `${base}domain/${domain}`);
-    // rdap.org also answers 404 when it doesn't know a registry for the TLD.
-    const noService = r.body && /no rdap service/i.test(String(r.body.title || ''));
-    if (r.status === 404 && !noService) return result(STATUS.AVAILABLE, 'Not registered', { via });
+    if (r.status === 404) return result(STATUS.AVAILABLE, 'Not registered', { via });
     if (r.ok && r.body && r.body.objectClassName === 'domain') {
       const reg = (r.body.events || []).find((e) => e.eventAction === 'registration');
       const since = reg && reg.eventDate ? ` since ${String(reg.eventDate).slice(0, 10)}` : '';
@@ -278,7 +275,7 @@ async function checkDomain(name, tld, ctx) {
   }
   const dns = await get(ctx, `https://dns.google/resolve?name=${domain}&type=NS`);
   if (dns.ok && dns.body) {
-    const why = RDAP[tld] && RDAP[tld].length ? 'registry lookup unavailable' : `.${tld} has no public registry lookup`;
+    const why = registry ? 'registry lookup unavailable' : `.${tld} has no public registry lookup`;
     if (dns.body.Status === 3) return result(STATUS.LIKELY, `No DNS records (${why})`, { via: 'Google DNS' });
     if (dns.body.Status === 0) return result(STATUS.TAKEN, 'Domain exists in DNS', { via: 'Google DNS' });
   }

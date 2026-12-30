@@ -24,15 +24,15 @@ It's one static page with no backend, no cookies and no tracking. Your browser d
 
 | Place | Link | How it's checked |
 | --- | --- | --- |
-| `.com`, `.net` | `https://NAME.com` | [Verisign RDAP](https://rdap.verisign.com/), then [rdap.org](https://rdap.org/), then [Google Public DNS](https://developers.google.com/speed/public-dns/docs/doh/json) |
-| `.org` | `https://NAME.org` | Public Interest Registry RDAP, then rdap.org, then Google Public DNS |
-| `.app`, `.dev` | `https://NAME.app` | [Google Registry RDAP](https://pubapi.registry.google/), then rdap.org, then Google Public DNS |
-| `.info`, `.io`, `.ai`, `.pro` | `https://NAME.io` | [Identity Digital RDAP](https://www.identity.digital/), then rdap.org (except `.io`), then Google Public DNS |
-| `.cloud` | `https://NAME.cloud` | .cloud registry RDAP, then rdap.org, then Google Public DNS |
-| `.design` | `https://NAME.design` | .design registry RDAP, then rdap.org, then Google Public DNS |
-| `.tech`, `.online`, `.store` | `https://NAME.tech` | Radix RDAP, then rdap.org, then Google Public DNS |
-| `.xyz` | `https://NAME.xyz` | CentralNic RDAP, then rdap.org, then Google Public DNS |
-| `.shop` | `https://NAME.shop` | GMO Registry RDAP, then rdap.org, then Google Public DNS |
+| `.com`, `.net` | `https://NAME.com` | [Verisign RDAP](https://rdap.verisign.com/), then [Google Public DNS](https://developers.google.com/speed/public-dns/docs/doh/json) |
+| `.org` | `https://NAME.org` | Public Interest Registry RDAP, then Google Public DNS |
+| `.app`, `.dev` | `https://NAME.app` | [Google Registry RDAP](https://pubapi.registry.google/), then Google Public DNS |
+| `.info`, `.io`, `.ai`, `.pro` | `https://NAME.io` | [Identity Digital RDAP](https://www.identity.digital/), then Google Public DNS |
+| `.cloud` | `https://NAME.cloud` | .cloud registry RDAP, then Google Public DNS |
+| `.design` | `https://NAME.design` | .design registry RDAP, then Google Public DNS |
+| `.tech`, `.online`, `.store` | `https://NAME.tech` | Radix RDAP, then Google Public DNS |
+| `.xyz` | `https://NAME.xyz` | CentralNic RDAP, then Google Public DNS |
+| `.shop` | `https://NAME.shop` | GMO Registry RDAP, then Google Public DNS |
 | `.co`, `.so` | `https://NAME.co` | Google Public DNS only, because these endings have no public registry lookup |
 | Instagram | `https://www.instagram.com/NAME` | Instagram blocks lookups from browsers, so open the link to check. Marked **taken** if the handle has a Threads profile. |
 | X | `https://x.com/NAME` | X oEmbed, then [FxTwitter](https://github.com/FxEmbed/FxEmbed) |
